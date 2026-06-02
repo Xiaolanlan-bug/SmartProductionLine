@@ -1,0 +1,336 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<title>智能产线监控系统 - 项目文档</title>
+<style>
+  @media print { body { width: 210mm; margin: 0 auto; } .page-break { page-break-before: always; } }
+  body { font-family: "Microsoft YaHei", "SimSun", sans-serif; font-size: 13px; line-height: 1.8; color: #222; max-width: 900px; margin: 0 auto; padding: 30px 40px; }
+  h1 { text-align: center; font-size: 24px; border-bottom: 3px solid #1a3c5e; padding-bottom: 12px; margin-bottom: 6px; }
+  h1 .ver { font-size: 14px; color: #888; font-weight: normal; }
+  h2 { font-size: 18px; color: #1a3c5e; border-left: 4px solid #2c7ab3; padding-left: 10px; margin-top: 28px; }
+  h3 { font-size: 14px; color: #2c7ab3; margin-top: 18px; }
+  table { width: 100%; border-collapse: collapse; margin: 10px 0; }
+  th { background: #1a3c5e; color: #fff; padding: 8px 10px; text-align: left; font-size: 12px; }
+  td { border: 1px solid #ccc; padding: 6px 10px; font-size: 12px; }
+  tr:nth-child(even) { background: #f5f8fa; }
+  code { background: #eee; padding: 1px 5px; font-family: Consolas, monospace; font-size: 12px; border-radius: 3px; }
+  pre { background: #1e1e2e; color: #cdd6f4; padding: 14px; border-radius: 6px; font-size: 11px; overflow-x: auto; line-height: 1.6; }
+  .arch { background: #f0f4f8; padding: 16px; border-radius: 6px; font-family: Consolas, monospace; font-size: 11px; line-height: 1.8; white-space: pre; }
+  .toc { background: #f8f9fa; border: 1px solid #ddd; padding: 16px 24px; border-radius: 6px; }
+  .toc a { color: #2c7ab3; text-decoration: none; }
+  .toc ol { padding-left: 20px; }
+  ul { padding-left: 20px; }
+  .note { background: #fff8e1; border-left: 4px solid #f0c040; padding: 10px 14px; margin: 10px 0; }
+  .info { background: #e3f2fd; border-left: 4px solid #2c7ab3; padding: 10px 14px; margin: 10px 0; }
+</style>
+</head>
+<body>
+
+<h1>智能产线监控系统<br><span class="ver">Smart Production Line SCADA System v2.0</span></h1>
+
+<p style="text-align:center;color:#888;">文档日期: 2026-06-02 | 作者: 张三 | 开发环境: .NET Framework 4.8 / C# / C / HTML5</p>
+
+<div class="toc">
+<strong>目录</strong>
+<ol>
+  <li><a href="#s1">项目概述</a></li>
+  <li><a href="#s2">系统架构</a></li>
+  <li><a href="#s3">Modbus TCP 地址映射表</a></li>
+  <li><a href="#s4">项目目录结构</a></li>
+  <li><a href="#s5">PLC 模拟器详解</a></li>
+  <li><a href="#s6">SCADA 上位机详解</a></li>
+  <li><a href="#s7">STM32 嵌入式固件详解</a></li>
+  <li><a href="#s8">Web 远程监控详解</a></li>
+  <li><a href="#s9">快速启动指南</a></li>
+  <li><a href="#s10">与原项目对比</a></li>
+  <li><a href="#s11">技术特点</a></li>
+</ol>
+</div>
+
+<!-- ==================== 1. 项目概述 ==================== -->
+<h2 id="s1">1. 项目概述</h2>
+<p>本系统是一套<strong>完整的工业物联网（IIoT）解决方案</strong>，覆盖"嵌入式下位机 → PLC → 上位机 SCADA → Web 远程监控"四个层级，使用 <strong>Modbus TCP</strong> 协议实现全链路工业通信。</p>
+
+<h3>应用场景</h3>
+<p>模拟一条智能产线的完整监控流程：三温区温度采集、湿度监测、传送带电机控制、产品计数、急停安全保护、上下限报警联动。</p>
+
+<h3>核心指标</h3>
+<table>
+  <tr><th>指标</th><th>数值</th></tr>
+  <tr><td>PLC 扫描周期</td><td>100ms</td></tr>
+  <tr><td>Web 数据推送频率</td><td>200ms (SSE)</td></tr>
+  <tr><td>控制设备数</td><td>7 个执行器 (Coils)</td></tr>
+  <tr><td>传感器通道</td><td>7 个模拟/数字量 (Input Registers + Discrete Inputs)</td></tr>
+  <tr><td>可配置参数</td><td>6 个设定值 (Holding Registers)</td></tr>
+  <tr><td>通信协议</td><td>Modbus TCP RFC 标准 (FC01/02/03/04/05/06/0F/10)</td></tr>
+  <tr><td>外部依赖</td><td>零依赖，纯 .NET Framework 4.8</td></tr>
+</table>
+
+<!-- ==================== 2. 系统架构 ==================== -->
+<h2 id="s2">2. 系统架构</h2>
+
+<div class="arch">
+┌──────────────────────────────────────────────────────┐
+│              <strong>Web 远程监控面板</strong>                        │
+│        WebDashboard/index.html + dashboard.js         │
+│     (SSE 实时推送 / Canvas 趋势图 / 深色工业UI)        │
+└──────────────────────┬───────────────────────────────┘
+                       │ HTTP SSE :8080
+┌──────────────────────┴───────────────────────────────┐
+│           <strong>PLC 模拟器</strong> (Modbus TCP Server + HTTP API)  │
+│              PLC_Simulator/Program.cs                  │
+│    自研 Modbus 协议栈 · 传感器物理仿真 · 100ms 扫描     │
+│    内置 HTTP API + SSE 推送 · 静态文件服务              │
+└──────┬───────────────────────┬───────────────────────┘
+       │ Modbus TCP :502       │ (参考实现)
+┌──────┴───────────────┐       │
+│  <strong>SCADA 上位机</strong>      │  ┌────┴───────────────────────┐
+│  SCADA_Host/         │  │  <strong>STM32 嵌入式固件</strong>          │
+│  WinForms 深色UI     │  │  STM32_Firmware/Core/      │
+│  趋势图 · 报警 · 控制 │  │  FreeRTOS + LWIP + ADC     │
+└──────────────────────┘  └────────────────────────────┘
+</div>
+
+<p><strong>数据流:</strong> 传感器仿真 → ModbusDataStore 内存映像 → (ModbusTCP:502 / HTTP SSE:8080) → SCADA上位机 / Web面板</p>
+<p><strong>三端实时同步:</strong> SCADA 和 Web 操作同一份 Modbus 地址空间，任一客户端修改线圈/寄存器，其他端在下一个扫描周期即可感知。</p>
+
+<!-- ==================== 3. 地址映射表 ==================== -->
+<h2 id="s3">3. Modbus TCP 地址映射表</h2>
+
+<h3>3.1 Coils（数字量输出，可读可写）</h3>
+<table>
+  <tr><th>地址</th><th>功能</th><th>OFF(0)</th><th>ON(1)</th></tr>
+  <tr><td>0</td><td>传送带电机</td><td>停止</td><td>运行</td></tr>
+  <tr><td>1</td><td>绿色指示灯</td><td>熄灭</td><td>点亮</td></tr>
+  <tr><td>2</td><td>红色报警灯</td><td>熄灭</td><td>点亮</td></tr>
+  <tr><td>3</td><td>蜂鸣器</td><td>静音</td><td>鸣响</td></tr>
+  <tr><td>4</td><td>冷却风扇</td><td>停止</td><td>运行</td></tr>
+  <tr><td>5</td><td>加热器</td><td>停止</td><td>加热</td></tr>
+  <tr><td>6</td><td>急停继电器</td><td>正常</td><td>急停(切断动力)</td></tr>
+</table>
+
+<h3>3.2 Discrete Inputs（数字量输入，只读）</h3>
+<table>
+  <tr><th>地址</th><th>信号</th><th>说明</th></tr>
+  <tr><td>0</td><td>急停按钮状态</td><td>1=按下</td></tr>
+  <tr><td>1</td><td>接近传感器</td><td>1=产品到达检测位</td></tr>
+  <tr><td>2</td><td>传送带运行反馈</td><td>1=运行中(转速>100RPM)</td></tr>
+  <tr><td>3</td><td>电机过载信号</td><td>1=过载(电流>10A)</td></tr>
+</table>
+
+<h3>3.3 Input Registers（模拟量输入，只读）</h3>
+<table>
+  <tr><th>地址</th><th>参数</th><th>单位</th><th>示例值</th></tr>
+  <tr><td>0</td><td>温度区 1</td><td>°C × 10</td><td>253 → 25.3°C</td></tr>
+  <tr><td>1</td><td>温度区 2</td><td>°C × 10</td><td>279 → 27.9°C</td></tr>
+  <tr><td>2</td><td>温度区 3</td><td>°C × 10</td><td>215 → 21.5°C</td></tr>
+  <tr><td>3</td><td>湿度</td><td>%RH × 10</td><td>552 → 55.2%</td></tr>
+  <tr><td>4</td><td>电机电流</td><td>A × 10</td><td>35 → 3.5A</td></tr>
+  <tr><td>5</td><td>电机转速</td><td>RPM</td><td>0 ~ 3000</td></tr>
+  <tr><td>6</td><td>当日产量</td><td>件</td><td>0 ~ 65535</td></tr>
+</table>
+
+<h3>3.4 Holding Registers（设定值，可读可写）</h3>
+<table>
+  <tr><th>地址</th><th>参数</th><th>单位</th><th>默认值</th></tr>
+  <tr><td>10</td><td>温度高报警限</td><td>°C × 10</td><td>600 (60.0°C)</td></tr>
+  <tr><td>11</td><td>温度低报警限</td><td>°C × 10</td><td>50 (5.0°C)</td></tr>
+  <tr><td>12</td><td>湿度高报警限</td><td>%RH × 10</td><td>800 (80.0%)</td></tr>
+  <tr><td>13</td><td>湿度低报警限</td><td>%RH × 10</td><td>200 (20.0%)</td></tr>
+  <tr><td>14</td><td>电机转速设定</td><td>RPM</td><td>1500</td></tr>
+  <tr><td>15</td><td>每小时产量目标</td><td>件</td><td>500</td></tr>
+</table>
+
+<!-- ==================== 4. 目录结构 ==================== -->
+<h2 id="s4">4. 项目目录结构</h2>
+<pre>
+SmartProductionLine/
+├── SmartProductionLine.sln              # VS 解决方案文件
+│
+├── PLC_Simulator/                       # [C# Console] PLC 模拟器
+│   ├── Program.cs                       #   主入口 + 100ms 主循环
+│   ├── ModbusTcpServer.cs               #   Modbus TCP 协议栈 (224行)
+│   ├── ModbusDataStore.cs               #   线程安全数据映像
+│   ├── SensorSimulator.cs               #   传感器物理仿真模型
+│   ├── HttpApiServer.cs                 #   HTTP API + SSE 推送
+│   └── app.config
+│
+├── SCADA_Host/                          # [C# WinForms] SCADA 上位机
+│   ├── Program.cs                       #   应用程序入口
+│   ├── MainForm.cs                      #   主界面逻辑 (247行)
+│   ├── MainForm.Designer.cs             #   界面布局 (深色工业风格)
+│   ├── ModbusClient.cs                  #   轻量 Modbus TCP 客户端
+│   └── app.config
+│
+├── STM32_Firmware/Core/                 # [C] 嵌入式下位机固件
+│   ├── main.c                           #   主程序 + FreeRTOS 任务
+│   ├── modbus_tcp.c / modbus_tcp.h      #   Modbus TCP Server (LWIP)
+│   ├── sensor.c / sensor.h              #   ADC + 编码器 + 滤波
+│   ├── io_control.c / io_control.h      #   继电器 + 安全监控
+│   └── FreeRTOSConfig.h                 #   内核配置
+│
+├── WebDashboard/                        # [HTML/JS] Web 远程监控
+│   ├── index.html                       #   主页面
+│   ├── css/style.css                    #   深色主题 (GitHub 风格)
+│   └── js/dashboard.js                  #   SSE 实时 + Canvas 图表
+│
+└── 项目文档.html                         # 本文档 (浏览器打开 → 打印PDF)
+</pre>
+
+<!-- ==================== 5. PLC 模拟器 ==================== -->
+<div class="page-break"></div>
+<h2 id="s5">5. PLC 模拟器详解</h2>
+
+<h3>5.1 自研 Modbus TCP 协议栈</h3>
+<p><code>ModbusTcpServer.cs</code> 从 Socket 层完整实现了 Modbus TCP RFC 标准，支持全部 8 个功能码：</p>
+<table>
+  <tr><th>功能码</th><th>名称</th><th>说明</th></tr>
+  <tr><td>0x01</td><td>Read Coils</td><td>批量读线圈</td></tr>
+  <tr><td>0x02</td><td>Read Discrete Inputs</td><td>批量读离散输入</td></tr>
+  <tr><td>0x03</td><td>Read Holding Registers</td><td>批量读保持寄存器</td></tr>
+  <tr><td>0x04</td><td>Read Input Registers</td><td>批量读输入寄存器</td></tr>
+  <tr><td>0x05</td><td>Write Single Coil</td><td>写单个线圈</td></tr>
+  <tr><td>0x06</td><td>Write Single Register</td><td>写单个寄存器</td></tr>
+  <tr><td>0x0F</td><td>Write Multiple Coils</td><td>批量写线圈</td></tr>
+  <tr><td>0x10</td><td>Write Multiple Registers</td><td>批量写寄存器</td></tr>
+</table>
+
+<h3>5.2 传感器物理仿真模型</h3>
+<p><code>SensorSimulator.cs</code> 使用数学模型模拟真实传感器行为：</p>
+<ul>
+  <li><strong>温度漂移:</strong> 基线值带随机游走噪声，传送带运行时电机发热传导到温区1</li>
+  <li><strong>物理耦合:</strong> 风扇开启 → 温度下降；加热器开启 → 温度上升 + 湿度下降</li>
+  <li><strong>转速模型:</strong> 向设定值平滑逼近，停机时指数衰减</li>
+  <li><strong>产品计数:</strong> 三角波模拟光电传感器信号，转速越快计数越快</li>
+  <li><strong>安全联锁:</strong> 急停 → 强制关传送带；电机过载 → 自动停机</li>
+</ul>
+
+<h3>5.3 HTTP API + SSE 实时推送</h3>
+<p><code>HttpApiServer.cs</code> 为 Web 面板提供桥梁服务：</p>
+<ul>
+  <li><code>GET /api/stream</code> — SSE 实时数据流（序列号心跳，断开1.5秒即感知）</li>
+  <li><code>GET /api/snapshot</code> — 单次快照 JSON</li>
+  <li><code>POST /api/toggle?coil=N</code> — 翻转线圈</li>
+  <li><code>POST /api/reset</code> — 系统复位</li>
+  <li>静态文件服务 — 直接提供 WebDashboard 的 HTML/CSS/JS</li>
+</ul>
+
+<!-- ==================== 6. SCADA 上位机 ==================== -->
+<h2 id="s6">6. SCADA 上位机详解</h2>
+
+<p><code>SCADA_Host/</code> 是一个完整的 C# WinForms 应用程序，具有以下功能模块：</p>
+
+<table>
+  <tr><th>模块</th><th>实现</th><th>说明</th></tr>
+  <tr><td>设备控制</td><td>MainForm.Designer.cs</td><td>7个执行器按钮 + 急停 + 复位，深色扁平风格</td></tr>
+  <tr><td>实时数据</td><td>MainForm.cs timer1_Tick()</td><td>500ms 轮询读取全部 Coils + Input Registers</td></tr>
+  <tr><td>趋势曲线</td><td>MainForm.cs chartBox_Paint()</td><td>GDI+ 自绘温度/湿度曲线，环形缓冲区 600 点</td></tr>
+  <tr><td>报警系统</td><td>MainForm.cs CheckAlarm()</td><td>上下限阈值 + 防重复 + 恢复通知 + 窗口闪烁</td></tr>
+  <tr><td>日志</td><td>lbAlarmLog</td><td>ListBox 实时报警日志，500 条滚动缓冲</td></tr>
+  <tr><td>参数设定</td><td>txtAlarm / txtSpeed</td><td>报警阈值 / 转速设定值写入 Holding Registers</td></tr>
+  <tr><td>Modbus 通信</td><td>ModbusClient.cs</td><td>自研轻量客户端，零依赖纯 Socket 实现</td></tr>
+</table>
+
+<!-- ==================== 7. STM32 ==================== -->
+<h2 id="s7">7. STM32 嵌入式固件详解</h2>
+
+<p>固件基于 <strong>STM32F407VETx (ARM Cortex-M4, 168MHz)</strong>，使用 FreeRTOS 多任务调度：</p>
+
+<h3>任务分配</h3>
+<table>
+  <tr><th>任务</th><th>优先级</th><th>周期</th><th>职责</th></tr>
+  <tr><td>vModbusServerTask</td><td>4</td><td>事件驱动</td><td>LWIP TCP Server，处理 Modbus 请求</td></tr>
+  <tr><td>vSensorAcqTask</td><td>3</td><td>100ms</td><td>ADC 五通道采集 + 滑动平均滤波 + 编码器计数</td></tr>
+  <tr><td>vIOCtrlTask</td><td>2</td><td>50ms</td><td>同步 coils[] 到 GPIO 输出 + 急停硬件联锁</td></tr>
+  <tr><td>vSafetyMonitorTask</td><td>5</td><td>200ms</td><td>超温超载自动保护，独立于 IO 控制</td></tr>
+</table>
+
+<h3>安全设计</h3>
+<ul>
+  <li><strong>看门狗复位:</strong> 上电检测 IWDG 复位标志 → 自动进入 EmergencyStop()</li>
+  <li><strong>急停冗余:</strong> 软件指令(Coil6) + 继电器常闭触点硬件双重切断动力电源</li>
+  <li><strong>安全任务独立:</strong> SafetyMonitor 优先级最高(5)，独立于控制逻辑，超限自动停机</li>
+</ul>
+
+<!-- ==================== 8. Web 监控 ==================== -->
+<h2 id="s8">8. Web 远程监控详解</h2>
+
+<p><code>WebDashboard/</code> 使用纯 HTML5 + Canvas + SSE 实现，无需任何前端框架：</p>
+
+<table>
+  <tr><th>特性</th><th>实现方式</th></tr>
+  <tr><td>实时数据</td><td>EventSource 连接 /api/stream，序列号心跳检测断连</td></tr>
+  <tr><td>设备控制</td><td>fetch POST /api/toggle，按钮即时反馈</td></tr>
+  <tr><td>趋势图</td><td>Canvas 2D 自绘，Y轴0~80刻度，X轴5秒时间标记</td></tr>
+  <tr><td>UI 风格</td><td>深色工业主题 (GitHub Dark Mode 风格)</td></tr>
+  <tr><td>响应式</td><td>CSS Grid 布局，小屏自动隐藏侧栏</td></tr>
+  <tr><td>断线重连</td><td>3秒自动重连，500ms 心跳检测</td></tr>
+</table>
+
+<!-- ==================== 9. 快速启动 ==================== -->
+<div class="page-break"></div>
+<h2 id="s9">9. 快速启动指南</h2>
+
+<div class="info"><strong>前置条件:</strong> Windows 10/11，.NET Framework 4.8，Visual Studio 2022/2019 (可选)</div>
+
+<h3>方式一：直接运行编译好的 EXE</h3>
+<pre>
+1. 打开 PLC_Simulator/bin/Debug/PLC_Simulator.exe
+2. 打开 SCADA_Host/bin/Debug/SCADA_Host.exe → 点击"连接"
+3. 浏览器打开 http://localhost:8080 → Web 监控面板
+</pre>
+
+<h3>方式二：Visual Studio 编译运行</h3>
+<pre>
+1. 双击 SmartProductionLine.sln 打开解决方案
+2. 右键解决方案 → 属性 → 多启动项目:
+   - PLC_Simulator: 启动
+   - SCADA_Host: 启动
+3. F5 调试运行
+</pre>
+
+<h3>方式三：命令行编译</h3>
+<pre>
+cd Desktop\SmartProductionLine
+msbuild SmartProductionLine.sln /p:Configuration=Debug
+</pre>
+
+<h3>接入真实 PLC</h3>
+<div class="note">将 SCADA_Host 中的 IP 地址改为真实 PLC 的 IP 即可。Modbus 地址映射表见第3节，确保 PLC 的寄存器分配与本文档一致。</div>
+
+<!-- ==================== 10. 与原项目对比 ==================== -->
+<h2 id="s10">10. 与原 ModbusTCP 项目对比</h2>
+
+<table>
+  <tr><th>对比维度</th><th>原 ModbusTCP</th><th>新 智能产线 v2.0</th></tr>
+  <tr><td>设备规模</td><td>3 个 (灯/门/电机)</td><td>7 线圈 + 7 传感器 + 6 设定值</td></tr>
+  <tr><td>协议栈</td><td>EasyModbus NuGet 依赖</td><td>自研完整 FC01~FC16</td></tr>
+  <tr><td>传感器</td><td>静态数值</td><td>物理仿真(漂移+噪声+耦合)</td></tr>
+  <tr><td>下位机</td><td>无</td><td>STM32 C 代码 (FreeRTOS)</td></tr>
+  <tr><td>Web 监控</td><td>无</td><td>SSE 实时 + Canvas 绘图</td></tr>
+  <tr><td>报警</td><td>简单边框闪烁</td><td>阈值设定 + 防重复 + 恢复日志</td></tr>
+  <tr><td>急停</td><td>无</td><td>硬件冗余急停 + 安全监控任务</td></tr>
+  <tr><td>趋势图</td><td>无</td><td>GDI+ / Canvas 双端曲线图</td></tr>
+  <tr><td>外部依赖</td><td>EasyModbus</td><td>零依赖，纯标准库</td></tr>
+</table>
+
+<!-- ==================== 11. 技术特点 ==================== -->
+<h2 id="s11">11. 技术特点汇总</h2>
+
+<ul>
+  <li><strong>零外部依赖:</strong> 全项目不使用任何 NuGet 包或第三方库，纯 .NET Framework 4.8 标准库</li>
+  <li><strong>自研 Modbus 协议栈:</strong> 服务端(PLC_Simulator)和客户端(SCADA_Host)均从 Socket 层实现</li>
+  <li><strong>线程安全:</strong> ModbusDataStore 使用 ReaderWriterLockSlim，多客户端并发读写安全</li>
+  <li><strong>SSE 实时推送:</strong> 序列号递增心跳机制，不依赖TCP状态检测断开</li>
+  <li><strong>三层监控:</strong> 嵌入式本地控制 / SCADA 上位机 / Web 远程，同一套 Modbus 地址映射</li>
+  <li><strong>工业安全:</strong> 看门狗复位检测、急停硬件冗余、安全任务独立优先级</li>
+  <li><strong>传感器物理仿真:</strong> 温度漂移+电机传导热+风扇降温+加热除湿的耦合模型</li>
+</ul>
+
+<hr style="margin-top:30px;">
+<p style="text-align:center;color:#888;font-size:11px;">本项目为智能产线监控系统完整方案，涵盖嵌入式固件、PLC、SCADA、Web四层架构。</p>
+<p style="text-align:center;color:#888;font-size:11px;">Modbus TCP 协议实现完全符合 RFC 标准，可与任意标准 Modbus 设备互操作。</p>
+
+</body>
+</html>

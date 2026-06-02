@@ -1,0 +1,42 @@
+*,*::before,*::after{box-sizing:border-box;margin:0;padding:0}
+body{font-family:'Segoe UI','Microsoft YaHei',sans-serif;background:#0d1117;color:#c9d1d9;min-height:100vh}
+#app{display:grid;grid-template-columns:260px 1fr 260px;grid-template-rows:52px 1fr;gap:10px;padding:10px;height:100vh}
+header{grid-column:1/-1;display:flex;align-items:center;justify-content:space-between;padding:0 20px;background:#161b22;border-radius:8px}
+header h1{font-size:18px;color:#58a6ff}
+.conn-status{font-size:14px;font-weight:600}
+.conn-status.online{color:#3fb950}
+.conn-status.offline{color:#f85149}
+.clock{font-family:'Consolas',monospace;font-size:14px;color:#8b949e}
+.panel{background:#161b22;border-radius:8px;padding:14px;margin-bottom:10px}
+.panel h2{font-size:14px;color:#58a6ff;margin-bottom:10px;padding-bottom:8px;border-bottom:1px solid #30363d}
+
+/* 控制按钮 */
+.ctrl-btn{display:block;width:100%;margin-bottom:6px;padding:10px;border:1px solid #30363d;border-radius:6px;background:#21262d;color:#c9d1d9;font-size:13px;cursor:pointer;transition:.15s}
+.ctrl-btn:hover{background:#30363d}
+.ctrl-btn.active{background:#238636;border-color:#238636;color:#fff}
+.ctrl-btn.danger{background:#da3633;border-color:#da3633;color:#fff;margin-top:8px}
+.ctrl-btn.reset{background:#6e7681;border-color:#6e7681;margin-top:4px;font-size:12px;padding:8px}
+
+/* 数据卡片 */
+.data-grid{display:grid;grid-template-columns:repeat(3,1fr);gap:10px;margin-bottom:10px}
+.data-card{background:#161b22;border-radius:8px;padding:16px;text-align:center}
+.data-card.wide{grid-column:span 2}
+.data-card .label{font-size:12px;color:#8b949e;margin-bottom:6px}
+.data-card .value{font-size:22px;font-weight:700;font-family:'Consolas',monospace;color:#7ee787}
+.data-card .value.big{font-size:36px;color:#d2a8ff}
+
+/* 图表 */
+.chart-container{background:#161b22;border-radius:8px;padding:14px;height:240px}
+.chart-container canvas{width:100%;height:100%}
+
+/* 报警列表 */
+.alarm-list{max-height:280px;overflow-y:auto;font-family:'Consolas',monospace;font-size:11px;line-height:1.7}
+.alarm-list .alarm-item{color:#d29922}
+.alarm-list .alarm-item.recover{color:#3fb950}
+.alarm-empty{color:#484f58;text-align:center;padding:20px}
+
+.stat-row{display:flex;justify-content:space-between;padding:6px 0;font-size:13px;border-bottom:1px solid #21262d}
+.stat-row span:last-child{font-family:'Consolas',monospace;color:#7ee787}
+
+/* 响应式 */
+@media(max-width:900px){#app{grid-template-columns:1fr;grid-template-rows:auto}aside.right{display:none}}

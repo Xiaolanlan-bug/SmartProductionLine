@@ -1,0 +1,90 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>智能产线 Web 监控</title>
+<link rel="stylesheet" href="css/style.css">
+</head>
+<body>
+<div id="app">
+  <!-- 顶部栏 -->
+  <header>
+    <h1>智能产线远程监控</h1>
+    <div class="conn-status" id="connStatus">● 未连接</div>
+    <div class="clock" id="clock">--:--:--</div>
+  </header>
+
+  <!-- 左侧: 设备控制 -->
+  <aside>
+    <div class="panel">
+      <h2>设备控制</h2>
+      <button class="ctrl-btn" data-coil="0" id="btnConveyor">传送带启动</button>
+      <button class="ctrl-btn" data-coil="1" id="btnGreen">绿灯</button>
+      <button class="ctrl-btn" data-coil="2" id="btnRed">红灯</button>
+      <button class="ctrl-btn" data-coil="3" id="btnBuzzer">蜂鸣器</button>
+      <button class="ctrl-btn" data-coil="4" id="btnFan">冷却风扇</button>
+      <button class="ctrl-btn" data-coil="5" id="btnHeater">加热器</button>
+      <button class="ctrl-btn danger" data-coil="6" id="btnEstop">⚠ 急停</button>
+      <button class="ctrl-btn reset" id="btnReset">系统复位</button>
+    </div>
+  </aside>
+
+  <!-- 中间: 实时数据 -->
+  <main>
+    <div class="data-grid">
+      <div class="data-card">
+        <div class="label">温度区 1</div>
+        <div class="value" id="vTemp1">--.- °C</div>
+      </div>
+      <div class="data-card">
+        <div class="label">温度区 2</div>
+        <div class="value" id="vTemp2">--.- °C</div>
+      </div>
+      <div class="data-card">
+        <div class="label">温度区 3</div>
+        <div class="value" id="vTemp3">--.- °C</div>
+      </div>
+      <div class="data-card">
+        <div class="label">湿度</div>
+        <div class="value" id="vHum">--.- %RH</div>
+      </div>
+      <div class="data-card">
+        <div class="label">电机电流</div>
+        <div class="value" id="vCurr">--.-- A</div>
+      </div>
+      <div class="data-card">
+        <div class="label">电机转速</div>
+        <div class="value" id="vSpeed">---- RPM</div>
+      </div>
+      <div class="data-card wide">
+        <div class="label">当日产量</div>
+        <div class="value big" id="vCount">0</div>
+      </div>
+    </div>
+
+    <!-- 趋势图 -->
+    <div class="chart-container">
+      <canvas id="chart"></canvas>
+    </div>
+  </main>
+
+  <!-- 右侧: 报警 -->
+  <aside class="right">
+    <div class="panel">
+      <h2>报警日志</h2>
+      <div class="alarm-list" id="alarmList">
+        <div class="alarm-empty">等待连接...</div>
+      </div>
+    </div>
+    <div class="panel">
+      <h2>报警统计</h2>
+      <div class="stat-row"><span>今日报警</span><span id="statAlarms">0</span></div>
+      <div class="stat-row"><span>扫描周期</span><span id="statScan">--ms</span></div>
+    </div>
+  </aside>
+</div>
+
+<script src="js/dashboard.js"></script>
+</body>
+</html>
